@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Netra prototype</title>
+<style>
+:root{--navy:#0F172A;--green:#059669;--amber:#D97706;--bg:#F8FAFC;--line:#E2E8F0;--mute:#64748B}
+*{box-sizing:border-box;margin:0}
+body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--navy)}
+header{background:var(--navy);color:#fff;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 16px;border-bottom:3px solid var(--green)}
+header b{font-size:20px;margin-right:auto}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:10px;padding:9px 12px;cursor:pointer;transition:.2s}
+button:hover{filter:brightness(.95)}button:active{transform:scale(.97)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+header button{background:transparent;color:#fff;border-color:#334155}
+header button.on,.go{background:var(--green);border-color:var(--green);color:#fff}
+.phone{width:min(390px,100%);height:780px;margin:20px auto;border:10px solid var(--navy);border-radius:44px;background:var(--bg);overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 50px #0f172a33}
+.notch{width:110px;height:20px;background:var(--navy);border-radius:0 0 14px 14px;margin:auto;flex:none}
+.scroll{overflow-y:auto;padding:14px;flex:1}
+.top{position:sticky;top:-14px;z-index:2;background:var(--bg);margin:0 -14px;padding:4px 14px 10px;border-bottom:1px solid var(--line)}.scroll{scroll-behavior:smooth}
+.in{animation:in .3s}@keyframes in{from{opacity:0;transform:translateX(12px)}}
+h1{font-size:21px;line-height:1.2}h2{font-size:15px;margin:14px 0 8px}
+.m{color:var(--mute);font-size:12.5px}
+input[type=search]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;margin:10px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{padding:5px 10px;border-radius:99px;font-size:12px}.chip.on{background:var(--navy);color:#fff}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}
+.player{display:flex;gap:10px;align-items:center;width:100%;text-align:left}
+.av{width:40px;height:40px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;flex:none}
+.tag{margin-left:auto;font-size:11.5px;color:var(--amber)}.ok{color:var(--green)}.warn{color:var(--amber)}
+.sw{display:flex;justify-content:space-between;gap:8px;width:100%;margin-bottom:6px;font-size:12.5px;text-align:left}
+.sw.on{background:#FEF3C7;border-color:var(--amber)}
+.view{position:relative;border-radius:14px;overflow:hidden;background:#1E293B}.view svg{display:block;width:100%}
+.view.dusk .bg{filter:brightness(.35)}
+.badge{position:absolute;left:8px;top:8px;background:#fff;border-radius:8px;padding:3px 8px;font-weight:700;font-size:12px}
+.wide{width:100%;margin-top:8px;padding:12px}
+.alert{background:#FFFBEB;border:2px solid var(--amber);border-radius:14px;padding:12px;margin:10px 0}
+.run{animation:run 1s ease-in-out infinite alternate}@keyframes run{from{transform:translateX(-35px)}to{transform:translateX(25px)}}
+.bar{height:9px;background:var(--line);border-radius:9px;overflow:hidden;margin:4px 0 10px}.bar i{display:block;height:100%;background:var(--green);border-radius:9px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.desk{max-width:1100px;margin:auto;padding:24px 16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:10px}
+.kpis strong{display:block;font-size:34px}
+.tbl{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:560px}td,th{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}
+tr.new{background:#ECFDF5}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,150px);visibility:hidden;background:var(--navy);color:#fff;padding:12px 16px;border-radius:12px;width:min(420px,92%);transition:.3s;z-index:9}
+#toast.show{transform:translate(-50%,0);visibility:visible}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><b>Netra</b>
+<button data-a="role" data-v="coach">Coach (Mobile)</button>
+<button data-a="role" data-v="player">Player / Parent (Mobile)</button>
+<button data-a="role" data-v="admin">Academy Admin (Desktop)</button>
+<button data-a="reset">Reset demo</button>
+</header>
+<main id="app"></main>
+<div id="toast" role="status"></div>
+<script>
+const P=[
+{n:"Arjun M.",r:"Fast Bowler",g:"Bowlers",f:1,net:1},
+{n:"Kabir S.",r:"Top-Order Batter",g:"Batters",f:0,net:2},
+{n:"Rohan D.",r:"Off-Spinner",g:"Bowlers",f:1,net:3},
+{n:"Dev P.",r:"Wicketkeeper",g:"Keepers",f:1,net:2}];
+// name, role, net, follow-up
+[["Aarav S.","Top-Order Batter",1],["Vivaan P.","Medium Pacer",1],["Ishaan G.","Batting All-Rounder",1],["Aditya R.","Leg-Spinner",1,1],["Sourav D.","Opening Batter",1],["Harsh Y.","Fast Bowler",1],["Nikhil B.","Wicketkeeper-Batter",1],["Pranav K.","Middle-Order Batter",1],["Sameer K.","Bowling All-Rounder",1],
+["Ayan M.","Fast Bowler",2,1],["Ritik V.","Opening Batter",2],["Manish T.","Left-Arm Spinner",2],["Arnav J.","Middle-Order Batter",2],["Farhan A.","Medium Pacer",2],["Yash C.","Batting All-Rounder",2],["Gurpreet S.","Top-Order Batter",2],
+["Sayan G.","Off-Spinner",3],["Karthik N.","Top-Order Batter",3,1],["Abhishek R.","Fast Bowler",3],["Tanmay D.","Middle-Order Batter",3],["Imran S.","Leg-Spinner",3],["Rahul M.","Bowling All-Rounder",3],["Devansh P.","Wicketkeeper",3],["Anirban B.","Opening Batter",3]].forEach(([n,r,net,f=0])=>P.push({n,r,net,f}));
+const FILTERS={All:()=>true,"Needs Follow-Up":p=>p.f,Bowlers:p=>/Bowler|Pacer|Spinner|All-Rounder/.test(p.r),Batters:p=>/Batter|All-Rounder/.test(p.r)&&!/Wicketkeeper/.test(p.r)};
+const count=f=>P.filter(FILTERS[f]).length;
+const fresh=()=>({role:"coach",screen:"home",who:0,filter:"All",q:"",dusk:false,off:false,rec:0,clip:false,voice:0,hasVoice:false,pin:null,pinMode:false,saved:false,clips:[]});
+let S=fresh(),timer,voiceTimer,toastTimer,last="";
+const $=s=>document.querySelector(s);
+
+function toast(t){const e=$("#toast");e.textContent=t;e.className="show";clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.className="",4200)}
+
+/* Stick figure. knee: true = collapsing front knee. labels only for trusted analysis */
+function figure(knee,labels,plain){
+ const k=knee?[205,190]:[196,188], c=plain?"#CBD5E1":knee?"#F59E0B":"#10B981", body=plain?"#CBD5E1":"#fff";
+ const L=(pts,col,w=5)=>`<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+ let s=L("155,70 150,135",body)+L("155,75 130,48 128,18",body)+L("155,75 185,95 205,120",body)+L("150,135 120,180 85,215",body)+L(`150,135 ${k} 210,235`,c,7)+`<circle cx="160" cy="48" r="15" fill="none" stroke="${plain?body:"#10B981"}" stroke-width="4"/><circle cx="128" cy="18" r="7" fill="${plain?"#DC2626":"#10B981"}"/>`;
+ if(!plain)s+=[[155,75],[150,135],k,[210,235],[130,48]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="#fff"/>`).join("");
+ if(labels){const t=(x,y,txt,col)=>`<rect x="${x}" y="${y}" width="112" height="22" rx="6" fill="${col}"/><text x="${x+56}" y="${y+15}" fill="#fff" font-size="11" font-weight="700" text-anchor="middle">${txt}</text>`;
+  s+=t(182,152,"Front knee ~148°","#B45309")+t(180,32,"Head: steady","#047857")+t(8,6,"Release: consistent","#047857")}
+ return s}
+
+function scene(inner,run){
+ let mesh="";for(let i=0;i<=320;i+=20)mesh+=`M${i} 0V190`;for(let j=0;j<=190;j+=20)mesh+=`M0 ${j}H320`;
+ return `<svg viewBox="0 0 320 260" role="img" aria-label="Simulated net view"><g class="bg"><rect width="320" height="260" fill="#334155"/><rect y="190" width="320" height="70" fill="#A16207"/><path d="${mesh}" stroke="#94A3B8" stroke-opacity=".35"/><path d="M0 236H320M60 205L30 260M265 205L295 260" stroke="#fff" stroke-width="3"/><path d="M268 205V140M279 205V140M290 205V140" stroke="#FDE68A" stroke-width="4"/></g><g class="${run?"run":""}">${inner}</g></svg>`}
+
+const badge=()=>`<span class="badge">${P[S.who].n}${S.rec?` · <span style="color:#DC2626">● REC ${S.rec}s</span>`:""}</span>`;
+const back=(to,t)=>`<button data-a="go" data-v="${to}">‹ ${t}</button>`;
+const toggles=()=>[["dusk","Simulate 5:45 PM Dusk / Net Mesh Error"],["off","Simulate Weak Ground Network (Offline)"]].map(([k,t])=>`<button class="sw ${S[k]?"on":""}" data-a="toggle" data-v="${k}" aria-pressed="${S[k]}"><span>${t}</span><span>${S[k]?"On":"Off"}</span></button>`).join("");
+
+function list(){
+ const r=P.map((p,i)=>({...p,i})).filter(p=>FILTERS[S.filter](p)&&(p.n+p.r).toLowerCase().includes(S.q.toLowerCase()));
+ return r.map(p=>`<button class="card player" data-a="pick" data-v="${p.i}"><span class="av">${p.n[0]}</span><span>${p.n}<br><span class="m">${p.r} · Net ${p.net}</span></span><span class="tag ${p.f?"":"ok"}">${p.f?"Follow up":"On track"}</span></button>`).join("")||`<p class="m card">No player matches. Clear the search or choose All.</p>`}
+
+const screens={
+home:()=>`<p class="m">Coach Rajesh Sen</p><div class="top"><h1>Today’s net batch</h1><p class="m">Evening Batch • ${P.length} Players • 3 Nets</p><input type="search" id="q" placeholder="Search players" aria-label="Search players" value="${S.q.replace(/[&"<]/g,"")}"><div class="row">${Object.keys(FILTERS).map(f=>`<button class="chip ${S.filter==f?"on":""}" data-a="filter" data-v="${f}">${f} (${count(f)})</button>`).join("")}</div></div><div id="list">${list()}</div>`,
+capture:()=>`${back("home","Batch")}<div style="margin-top:10px">${toggles()}</div><div class="view ${S.dusk?"dusk":""}">${scene(figure(1,0,1),S.rec)}${badge()}</div>
+<button class="wide go" data-a="record" ${S.rec?"disabled":""}>${S.rec?`Recording… ${S.rec}s`:S.clip?"Record again (10-sec clip)":"Record Clip (10 sec)"}</button>
+<button class="wide" data-a="voice">${S.voice?`Listening… ${S.voice}s (tap to stop)`:S.hasVoice?"✓ Voice note: “Watch front-knee brace”":"Add 5-sec Voice Note"}</button>
+<button class="wide" data-a="analyze" ${S.clip&&!S.rec?"":"disabled"} style="background:var(--navy);color:#fff">Analyze Clip</button>
+<p class="m">${S.clip?"Clip ready.":"Record a clip to enable analysis. The demo runs a fast 3-sec capture."}</p>`,
+result:()=>`${back("capture","Capture")}<h2>Pose analysis</h2>${toggles()}<div class="view">${scene(figure(1,1))}</div>
+<div class="card"><p class="warn"><b>Front-knee brace: ~148°</b> (needs work)</p><p class="ok"><b>Head stability: steady</b></p><p class="ok"><b>Release point: consistent</b></p></div>
+<div class="card"><b>Drill note</b><p>Try straight-leg brace drill, 2x10 reps. Land the front foot and stay tall over it.</p></div>
+<button class="wide go" data-a="save" data-v="Pose analysis" ${S.saved?"disabled":""}>${S.saved?(S.off?"Queued on this phone":"Saved and shared"):"Save & Share Week 1 vs. Week 4 Card"}</button>
+${S.saved&&S.who==0?`<button class="wide" data-a="role" data-v="player">Open player view</button>`:""}`,
+recover:()=>`${back("capture","Retake")}<div class="alert" role="alert"><b>Low light / thick net mesh detected.</b> Auto-pose paused to avoid inaccurate angles. Clip saved safely under ${P[S.who].n}${S.off?" (queued offline on this phone)":""}.</div>
+<div class="view dusk" id="frame" style="${S.pinMode?"cursor:crosshair":""}">${scene(figure(1,0,1)+(S.pin?`<g transform="translate(${S.pin})"><circle r="10" fill="none" stroke="#F59E0B" stroke-width="4"/><circle r="3" fill="#F59E0B"/></g>`:""))}${badge()}</div>
+<button class="wide" data-a="pinmode">${S.pinMode?"Tap the frame to place the pin":"Drop Manual Angle Pin"}</button>
+${S.pin?`<button class="wide go" data-a="save" data-v="Manual angle pin" ${S.saved?"disabled":""}>Save pinned frame</button>`:""}
+<button class="wide" data-a="save" data-v="Voice note only" ${S.saved?"disabled":""}>Save Voice Note Only</button>
+<p class="card">Tip: Step 2m behind the net.</p>`};
+
+function playerView(){
+ const mine=S.clips.filter(c=>c.who==0&&!c.queued);
+ return `<p class="m">🔗 netra.app/s/arjun-w4 · no login needed (demo link)</p><h1>Arjun M.: Monthly Technique Progress</h1><p class="m">Week 1 vs. Week 4, shared with Arjun and his father</p>
+<div class="two card">${[[1,"Week 1: knee collapsing","warn"],[0,"Week 4: knee braced","ok"]].map(([k,t,c])=>`<div><div class="view"><svg viewBox="60 0 180 250" aria-label="${t}">${figure(k)}</svg></div><p class="${c}"><b>${t}</b></p></div>`).join("")}</div>
+<div class="card">${[["Balance",55,80],["Posture",45,75],["Consistency",50,70]].map(([n,a,b])=>`<b>${n}</b> <span class="m">${n=="Consistency"?"more repeatable":"improving"} since Week 1</span><div class="bar" title="Week 4"><i style="width:${b}%"></i></div><div class="bar" style="height:4px;margin-top:-6px" title="Week 1"><i style="width:${a}%;background:var(--amber)"></i></div>`).join("")}<p class="m">Green is Week 4, amber is Week 1.</p></div>
+<div class="card"><b>Coach Rajesh’s note</b><p>Arjun, your front leg is getting stronger at landing. Keep doing the straight-leg brace drill, 2x10, before you bowl.</p><button class="wide go" data-a="play">▶ Play 5-sec voice cue</button><div class="bar"><i id="prog" style="width:0"></i></div></div>
+<h2>New from today’s nets</h2>${mine.map(c=>`<div class="card"><b>${c.type}</b><p class="m">${c.time}, from Coach Rajesh${c.voice?" · voice note: “Watch front-knee brace”":""}</p>${c.type=="Pose analysis"?`<p>Front knee ~148°. Head steady, release consistent.</p>`:`<p>No automatic angles for this clip.</p>`}</div>`).join("")||`<p class="m card">Nothing new yet. Clips appear here once the coach saves them and they sync.</p>`}
+<button class="wide" data-a="copy">Copy share link</button>`}
+
+function admin(){
+ const synced=S.clips.filter(c=>!c.queued).length,q=S.clips.length-synced;
+ const rows=[...S.clips].reverse().map(c=>`<tr class="new"><td>${c.time}</td><td>${P[c.who].n}</td><td>Net ${P[c.who].net}</td><td>${c.type}</td><td class="${c.queued?"warn":"ok"}">${c.queued?"Queued on coach phone":"In cloud"}</td></tr>`).join("");
+ return `<div class="desk in"><h1>Academy dashboard</h1><p class="m">Evening Batch, Coach Rajesh Sen · mock data</p><div class="kpis">${[["Active batch",P.length,"Players"],["Clips saved to cloud",142+synced,q?q+" queued offline, 0 in phone gallery":"0 MB on coach phone"],["Weekly follow-up coverage","89%","25 of "+P.length+" reviewed this week"],["Flagged for follow-up",count("Needs Follow-Up"),P.filter(p=>p.f).map(p=>p.n).join(", ")]].map(([a,b,c])=>`<div class="card">${a}<strong>${b}</strong><span class="m">${c}</span></div>`).join("")}</div>
+<div class="card tbl"><h2>Live activity</h2><table><tr><th>Time</th><th>Player</th><th>Net</th><th>Capture</th><th>Status</th></tr>${rows}<tr><td>5:10 PM</td><td>Kabir S.</td><td>Net 2</td><td>Pose analysis</td><td class="ok">In cloud</td></tr><tr><td>4:55 PM</td><td>Rohan D.</td><td>Net 3</td><td>Voice note only</td><td class="ok">In cloud</td></tr></table></div>
+<div class="cols"><div class="card"><h2>Net-wise summary</h2>${[[1,52],[2,48],[3,42]].map(([n,c])=>{const p=P.filter(x=>x.net==n).length;const t=c+S.clips.filter(x=>!x.queued&&P[x.who].net==n).length;return `<b>Net ${n}</b> <span class="m">${p} players, ${t} clips</span><div class="bar"><i style="width:${t/.6}%"></i></div>`}).join("")}</div>
+<div class="card"><h2>Weekly follow-up coverage</h2>${[72,79,84,89].map((v,i)=>`<b>Week ${i+1}</b> <span class="m">${v}%</span><div class="bar"><i style="width:${v}%"></i></div>`).join("")}</div></div></div>`}
+
+function render(){
+ const key=S.role+S.screen,anim=key!=last?"in":"",old=$(".scroll"),y=old&&!anim?old.scrollTop:0;last=key;
+ document.querySelectorAll("header [data-v]").forEach(b=>b.classList.toggle("on",b.dataset.v==S.role));
+ $("#app").innerHTML=S.role=="admin"?admin():`<div class="phone"><div class="notch"></div><div class="scroll"><div class="${anim}">${S.role=="coach"?screens[S.screen]():playerView()}</div></div></div>`;
+ if($(".scroll"))$(".scroll").scrollTop=y}
+
+function stopTimers(){clearInterval(timer);clearInterval(voiceTimer);S.rec=S.voice=0}
+function newClip(){Object.assign(S,{clip:false,hasVoice:false,pin:null,pinMode:false,saved:false})}
+
+const actions={
+role:v=>{stopTimers();S.role=v},
+reset:()=>{stopTimers();S=fresh()},
+go:v=>{stopTimers();S.screen=v},
+pick:v=>{S.who=+v;newClip();S.screen="capture"},
+filter:v=>{S.filter=v;$(".scroll").scrollTop=0},
+toggle:v=>{S[v]=!S[v];if(v=="off"&&!S.off){const n=S.clips.filter(c=>c.queued).length;S.clips.forEach(c=>c.queued=false);if(n)toast(`Back online. ${n} queued clip(s) synced to cloud.`)}},
+record:()=>{const v=S.hasVoice;newClip();S.hasVoice=v;S.rec=3;timer=setInterval(()=>{if(!--S.rec){clearInterval(timer);S.clip=true;toast("10-sec clip captured (simulated).")}render()},1000)},
+voice:()=>{clearInterval(voiceTimer);if(S.voice){S.voice=0;S.hasVoice=true;return}S.voice=5;voiceTimer=setInterval(()=>{if(!--S.voice){clearInterval(voiceTimer);S.hasVoice=true}render()},1000)},
+analyze:()=>{stopTimers();S.saved=false;S.pin=null;S.screen=S.dusk?"recover":"result"},
+pinmode:()=>{S.pinMode=true},
+save:v=>{if(v=="Voice note only"&&!S.hasVoice){S.hasVoice=true;toast("Demo voice note attached.")}
+ S.clips.push({who:S.who,type:v,voice:S.hasVoice,queued:S.off,time:new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})});S.saved=true;
+ toast(S.off?"Weak ground signal — Clip queued safely offline. Will auto-sync to cloud without using phone gallery.":`Saved to cloud under ${P[S.who].n}.`)},
+copy:()=>toast("Demo link: netra.app/s/arjun-w4 (not a live address)."),
+play:()=>{const p=$("#prog");p.style.transition="none";p.style.width="0";p.offsetWidth;p.style.transition="width 5s linear";p.style.width="100%";
+ if(window.speechSynthesis){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance("Arjun, watch your front knee brace. Stay tall."))}toast("Playing voice cue: “Watch front-knee brace.”");return true}
+};
+
+document.addEventListener("click",e=>{
+ const b=e.target.closest("[data-a]");
+ if(b){if(!actions[b.dataset.a](b.dataset.v))render();return}
+ const f=e.target.closest("#frame");
+ if(f&&S.pinMode){const r=f.querySelector("svg").getBoundingClientRect();S.pin=[Math.round((e.clientX-r.left)/r.width*320),Math.round((e.clientY-r.top)/r.height*260)];S.pinMode=false;S.saved=false;render()}
+});
+document.addEventListener("input",e=>{if(e.target.id=="q"){S.q=e.target.value;$("#list").innerHTML=list()}});
+render();
+</script>
+</body>
+</html>
